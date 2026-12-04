@@ -82,8 +82,7 @@ reachable port.
   entity.
 - `openwebui-entrypoint` — the auto-config runtime wrapper.
 - `pixi.toml` / `pixi.lock` — the Python environment (`open-webui`).
-- `.github/workflows/tag-on-merge.yml` — CalVer tag + `CHANGELOG/` on merge.
-- `CHANGELOG/` — per-Calver history.
+- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 - `README.md` — this user overview.
 
 ## Related
