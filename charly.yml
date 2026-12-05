@@ -10,21 +10,8 @@
 #  as a NAMESPACED import at the project root (a namespace mounted by a discovered
 #  document does not resolve a box's own `base:`), and the pixi/npm builder
 #  vocabulary (a builder map does not cross a namespace boundary).
-defaults:
-    platform:
-        - linux/amd64
-    tag: auto
-    registry: ghcr.io/opencharly
-    build:
-        - pac
-    builder:
-        aur: arch.arch-builder
-        cargo: arch.arch-builder
-        npm: arch.arch-builder
-        pixi: arch.arch-builder
-    merge:
-        auto: false
-        max_mb: 128
+default:
+    image_registry: ghcr.io/opencharly
 import:
     - cachyos: '@github.com/opencharly/distro-cachyos:v2026.331.0132'
     - arch: '@github.com/opencharly/distro-arch:v2026.330.1808'
@@ -228,8 +215,9 @@ openwebui:
         mcp_accept:
             - name: chrome-devtools
               description: "Chrome DevTools MCP server for browser automation"
-        port:
-            - 8080
+        provide:
+            endpoint:
+                port-8080: {port: 8080}
         volume:
             - name: data
               path: "/opt/data"
