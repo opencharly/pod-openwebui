@@ -46,7 +46,7 @@ openwebui:
             # Open Web UI transcodes any non-MP3 speech response through it, and an
             # absent binary turns a WAV reply into a 500. Measured on the deployed
             # pod: pydub present, ffmpeg missing.
-            - '@github.com/opencharly/layer-ffmpeg:v2026.314.0706'
+            - '@github.com/opencharly/layer-ffmpeg:v2026.339.1752'
         env:
             DATA_DIR: "/opt/data"
             PORT: "8080"
