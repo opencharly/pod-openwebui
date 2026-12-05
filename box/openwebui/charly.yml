@@ -10,6 +10,14 @@ openwebui:
         # this repo proves this tree. The candy's own `require:` brings layer-python,
         # layer-supervisord and layer-ffmpeg at ITS tags.
         base: cachyos.cachyos
+        merge:
+            auto: false
+            max_mb: 128
+        builder:
+            aur: arch.arch-builder
+            cargo: arch.arch-builder
+            npm: arch.arch-builder
+            pixi: arch.arch-builder
         platform:
             - linux/amd64
         description: |
