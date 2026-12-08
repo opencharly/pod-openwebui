@@ -218,9 +218,10 @@ openwebui:
         provide:
             endpoint:
                 port-8080: {port: 8080}
-        volume:
-            - name: data
-              path: "/opt/data"
+        mount:
+            data:
+                path: "/opt/data"
+                lease: exclusive
             # The XDG cache home. huggingface_hub resolves HF_HOME as
             # $XDG_CACHE_HOME/huggingface (XDG_CACHE_HOME defaults to ~/.cache), and the
             # sentence-transformers embedding model lands there. With only `data`
@@ -230,14 +231,13 @@ openwebui:
             # cache home keeps HuggingFace — and anything else that follows XDG — warm
             # across a re-create, without pinning XDG_* in a deploy.
             #
-            # `~`, NOT `${HOME}`: a candy volume path is expanded by
-            # sdk/deploykit.expandVolumeHome, which resolves `~/`/`~`/`$HOME` but NOT the
-            # braced `${HOME}` form — a `${HOME}` path reaches podman literally and podman
-            # rejects it ("must be an absolute path"); quadlet's own `${HOME}` expansion is
-            # the HOST home, so the mount lands outside the container's home either way
-            # (measured in the 2026.330.1447 bed run: `hf-cache-on-the-volume` FAILED).
-            - name: cache
-              path: "~/.cache"
+            # `~`, NOT `${HOME}`: a candy mount path is expanded so `~/`/`~`/`$HOME`
+            # resolve; the braced `${HOME}` form reaches podman literally and podman
+            # rejects it ("must be an absolute path") (measured in the 2026.330.1447 bed
+            # run: `hf-cache-on-the-volume` FAILED).
+            cache:
+                path: "~/.cache"
+                lease: exclusive
         alias:
             - name: open-webui
               command: open-webui
