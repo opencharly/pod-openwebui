@@ -13,7 +13,7 @@
 default:
     image_registry: ghcr.io/opencharly
 import:
-    - cachyos: '@github.com/opencharly/distro-cachyos:v2026.342.1152'
+    - cachyos: '@github.com/opencharly/distro-cachyos:v2026.343.1134'
     - arch: '@github.com/opencharly/distro-arch:v2026.343.0141'
     # The `charly openwebui` command, imported so the R10 bed can drive the plugin against
     # the server it just started (the bed's absent -> change -> present round-trip). An
