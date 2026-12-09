@@ -13,13 +13,13 @@
 default:
     image_registry: ghcr.io/opencharly
 import:
-    - cachyos: '@github.com/opencharly/distro-cachyos:v2026.340.0953'
-    - arch: '@github.com/opencharly/distro-arch:v2026.339.2351'
+    - cachyos: '@github.com/opencharly/distro-cachyos:v2026.343.1134'
+    - arch: '@github.com/opencharly/distro-arch:v2026.343.0141'
     # The `charly openwebui` command, imported so the R10 bed can drive the plugin against
     # the server it just started (the bed's absent -> change -> present round-trip). An
     # IMPORT, not a composition: the word registers from the imported repo's own discover
     # tree (charly#1136), and no image gains the binary.
-    - owuicli: '@github.com/opencharly/plugin-openwebui:v2026.324.1215'
+    - owuicli: '@github.com/opencharly/plugin-openwebui:v2026.338.0928'
 discover:
     - path: box
       recursive: true
@@ -40,13 +40,13 @@ openwebui:
             entrypoint, the running service, the admin email injected into its
             environment, and the HTTP 200 the web UI returns on its published port.
         require:
-            - '@github.com/opencharly/layer-python:v2026.314.0709'
-            - '@github.com/opencharly/layer-supervisord:v2026.314.0710'
+            - '@github.com/opencharly/layer-python:v2026.338.1017'
+            - '@github.com/opencharly/layer-supervisord:v2026.338.0850'
             # pydub is a hard dependency of open-webui and needs the ffmpeg BINARY:
             # Open Web UI transcodes any non-MP3 speech response through it, and an
             # absent binary turns a WAV reply into a 500. Measured on the deployed
             # pod: pydub present, ffmpeg missing.
-            - '@github.com/opencharly/layer-ffmpeg:v2026.314.0706'
+            - '@github.com/opencharly/layer-ffmpeg:v2026.341.1806'
         env:
             DATA_DIR: "/opt/data"
             PORT: "8080"
@@ -218,26 +218,22 @@ openwebui:
         provide:
             endpoint:
                 port-8080: {port: 8080}
-        volume:
-            - name: data
-              path: "/opt/data"
+        mount:
+            data:
+                path: "/opt/data"
+                lease: exclusive
             # The XDG cache home. huggingface_hub resolves HF_HOME as
             # $XDG_CACHE_HOME/huggingface (XDG_CACHE_HOME defaults to ~/.cache), and the
-            # sentence-transformers embedding model lands there. With only `data`
-            # persisted that cache lived in the container's writable layer, so every
-            # re-created container re-fetched the model: measured 889 MB and 254 s to
-            # the first HTTP 200 (opencharly/pod-openwebui#36). Mounting the whole
+            # sentence-transformers embedding model lands there. Persisting the whole
             # cache home keeps HuggingFace — and anything else that follows XDG — warm
-            # across a re-create, without pinning XDG_* in a deploy.
+            # across a re-created container, without pinning XDG_* in a deploy.
             #
-            # `~`, NOT `${HOME}`: a candy volume path is expanded by
-            # sdk/deploykit.expandVolumeHome, which resolves `~/`/`~`/`$HOME` but NOT the
-            # braced `${HOME}` form — a `${HOME}` path reaches podman literally and podman
-            # rejects it ("must be an absolute path"); quadlet's own `${HOME}` expansion is
-            # the HOST home, so the mount lands outside the container's home either way
-            # (measured in the 2026.330.1447 bed run: `hf-cache-on-the-volume` FAILED).
-            - name: cache
-              path: "~/.cache"
+            # `~`, NOT `${HOME}`: a candy mount path is expanded so `~/`/`~`/`$HOME`
+            # resolve; the braced `${HOME}` form reaches podman literally and podman
+            # rejects it ("must be an absolute path").
+            cache:
+                path: "~/.cache"
+                lease: exclusive
         alias:
             - name: open-webui
               command: open-webui
