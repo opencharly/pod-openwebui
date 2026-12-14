@@ -211,9 +211,10 @@ the entrypoint sets it to the server name.
 
 This is the critical architectural decision. Without it, Open WebUI's database config overrides environment variables after the first admin-panel save. With it disabled, env vars ALWAYS win — so the entrypoint's dynamic configuration (LLM providers, MCP servers, Jupyter) works reliably on every restart. No sentinel-guarded config patching needed (unlike hermes).
 
-## Important: No `port_relay` Needed
+## Important: no relay service
 
-Open WebUI binds to `0.0.0.0:8080` by default. The `port_relay` field is only for services that bind to `127.0.0.1` (like Chrome DevTools on port 9222). Using `port_relay` with Open WebUI causes a socat/Open WebUI port conflict on eth0.
+Open WebUI binds to `0.0.0.0:8080` by default, so it needs no relay. A relay is only for a service
+that binds to `127.0.0.1`; adding one here conflicts with Open WebUI on the same port.
 
 ## Build Notes
 
