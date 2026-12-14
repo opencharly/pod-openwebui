@@ -15,7 +15,7 @@ description: 'Open WebUI with auto-configured LLM providers, MCP servers, and Ju
 | Property | Value |
 |----------|-------|
 | Dependencies | `python`, `supervisord` |
-| Volumes | `data` -> `/opt/data` |
+| Mount points | `data` -> `/opt/data` and `cache` -> `~/.cache` (each deployment's own); `hf` -> `~/.cache/huggingface`, the shared `huggingface-cache` store, so the embedding model is downloaded once |
 | Ports | 8080 |
 | Aliases | `open-webui` -> `open-webui` |
 | Services | `openwebui` (supervisord, autostart) |

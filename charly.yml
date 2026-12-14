@@ -222,11 +222,9 @@ openwebui:
             data:
                 path: "/opt/data"
                 lease: exclusive
-            # The XDG cache home. huggingface_hub resolves HF_HOME as
-            # $XDG_CACHE_HOME/huggingface (XDG_CACHE_HOME defaults to ~/.cache), and the
-            # sentence-transformers embedding model lands there. Persisting the whole
-            # cache home keeps HuggingFace — and anything else that follows XDG — warm
-            # across a re-created container, without pinning XDG_* in a deploy.
+            # The XDG cache home: whatever follows XDG stays warm across a re-created
+            # container, without pinning XDG_* in a deploy. The Hugging Face hub cache
+            # inside it is its own mount point (`hf`, below).
             #
             # `~`, NOT `${HOME}`: a candy mount path is expanded so `~/`/`~`/`$HOME`
             # resolve; the braced `${HOME}` form reaches podman literally and podman
@@ -234,6 +232,16 @@ openwebui:
             cache:
                 path: "~/.cache"
                 lease: exclusive
+            # The Hugging Face hub cache is reusable content that concurrent writers keep
+            # intact, so it is its own mount point with `lease: shared`, and `default:` names
+            # it: every openwebui and every other box naming that store (qwen3-tts) share one
+            # download.
+            hf:
+                path: "~/.cache/huggingface"
+                lease: shared
+        default:
+            mount:
+                hf: {name: huggingface-cache}
         alias:
             - name: open-webui
               command: open-webui
@@ -301,16 +309,9 @@ openwebui:
               # budget; steady state is still asserted by the same single request once
               # it is up.
               #
-              # 3m was still short: on a re-created deployment the probe expired at
-              # attempts=81, elapsed=2m59.61s while the server was healthy moments later
-              # (opencharly/pod-openwebui#34). Worse, a cold container RE-FETCHES the
-              # sentence-transformers model from HuggingFace (the HF cache lives in the
-              # container, not on a volume), so the start is network-bound: measured on a
-              # torn-down-and-re-created container, the first 200 arrived at 254s, with
-              # "Fetching 30 files" still in the log past two minutes.
-              # 10m is the window that covers a slow fetch with real margin, still bounded
-              # and still a poll (never a sleep). The tree's precedents run to 15m for
-              # exactly this class of cold start.
+              # A store that does not hold the sentence-transformers model yet fetches it
+              # (30 files) before the server binds, so that start is network-bound. 10m
+              # covers it with margin, still bounded and still a poll (never a sleep).
               eventually: 10m
               retry_interval: 5s
               context:
@@ -318,31 +319,27 @@ openwebui:
               http:
                 http: http://127.0.0.1:${HOST_PORT:8080}/
                 status: 200
-            # The cache-persistence witness. A check that only asserts the app answers
-            # cannot detect a cache that is re-fetched on every re-create, so this one
-            # asserts the STRUCTURE: the XDG cache home the app writes is a mount point
-            # (the candy's `cache` volume), and the app's own resolver names a path under
-            # it. Without the volume the cache is in the container layer and this fails.
-            - check: the HuggingFace model cache sits on the persisted XDG cache volume, so a re-created container starts warm
+            # The cache-sharing witness. A check that only asserts the app answers cannot
+            # detect a model downloaded again per deployment, so this one asserts the
+            # STRUCTURE: the Hugging Face cache is its own mount point (the candy's `hf`,
+            # the shared store), and the app's own resolver names exactly that directory.
+            - check: the HuggingFace model cache is its own mount, the shared store, so no deployment downloads the model again
               id: hf-cache-on-the-volume
               context:
                 - runtime
               exit_status: 0
               command: |
-                cache="$HOME/.cache"
+                cache="$HOME/.cache/huggingface"
                 if ! grep -q " ${cache} " /proc/self/mountinfo; then
-                  echo "$cache is not a mount: the model cache is in the container layer and will be re-fetched"
+                  echo "$cache is not a mount: the model cache is private to this deployment"
                   exit 1
                 fi
-                # The app's own resolver must name a path under that mount. A cold run
-                # may not have populated it yet, so existence is reported, not required;
-                # the MOUNT is what makes every re-create warm.
+                # The app's own resolver must name that mount. A cold run may not have
+                # populated it yet, so existence is reported, not required; the MOUNT is what
+                # keeps every deployment warm.
                 hf=$(python3 -c 'import huggingface_hub.constants as c; print(c.HF_HOME)')
                 echo "HF_HOME=$hf"
-                case "$hf" in
-                  "$cache"/*) echo "the model cache resolves under the persisted cache volume" ;;
-                  *) echo "$hf is outside $cache"; exit 1 ;;
-                esac
+                [ "$hf" = "$cache" ] || { echo "$hf is not $cache"; exit 1; }
                 du -sh "$hf" 2>/dev/null || echo "not populated yet (first start)"
             # The entrypoint's provider projection has no other committed witness, so it is
             # asserted HERE as a BUILD-scope check: the stub `open-webui` below stands in for
@@ -614,6 +611,10 @@ check-openwebui-pod:
         disposable: true
         lifecycle: dev
         description: Sole proof of the openwebui image on the CachyOS base — the Open Web UI chat front-end with its auto-config entrypoint, composed with agent-forwarding (GPG/SSH/direnv) and pod-dbus, mirroring the Fedora box candy-for-candy so the two are comparable. Builds the pod on cachyos (open-webui 0.13.4 from PyPI through pixi, on the 3.12 interpreter upstream requires), deploys it, and runs the candy baked checks — entrypoint present and executable, supervisord service running, HTTP 200 on the auto-allocated port, injected WEBUI_ADMIN_EMAIL, published port reachable — plus the python layer floor assertion and the served open-webui version read from /api/config. The HTTP probes are readiness-bounded (eventually 10m, the candy's own cold-start budget) because Open Web UI migrates its database and loads its embedding model before uvicorn binds.
+        # The endpoint is published on an assigned host port: an endpoint no deployment
+        # publishes stays inside the pod, and every probe of the served app would be dead.
+        publish:
+            default: {}
         env:
             OPENAI_API_BASE_URL: https://api.openai.com/v1
             OPENAI_API_KEY: not-a-real-key
