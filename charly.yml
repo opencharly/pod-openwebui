@@ -250,9 +250,8 @@ openwebui:
               env: WEBUI_SECRET_KEY
         service:
             - name: openwebui
-              exec: "%(ENV_HOME)s/.local/bin/openwebui-entrypoint"
+              exec: "sh -c 'cd $HOME && exec $HOME/.local/bin/openwebui-entrypoint'"
               restart: always
-              working_directory: "%(ENV_HOME)s"
               enable: true
               scope: system
         plan:
